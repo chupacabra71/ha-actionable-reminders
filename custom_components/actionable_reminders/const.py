@@ -14,6 +14,20 @@ the integration. Constants are organized by scope:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 DOMAIN = "actionable_reminders"
+
+# Set False by async_setup while HA is still booting, True STARTUP_SETTLE_SECONDS
+# after it reports started. Nothing prompts or announces before then: presence
+# and the Echo are not back yet, so unified_notifications would call everyone
+# "away" and log the prompt as missed, and its wait for an answer is a task HA's
+# bootstrap waits on, holding "started" (and every app that starts after it,
+# Zigbee2MQTT among them) for the full 300 s setup timeout.
+DATA_STARTUP_SETTLED = "startup_settled"
+STARTUP_SETTLE_SECONDS = 120
+
+
+def startup_settled(hass) -> bool:
+    """Whether reminders may deliver yet. Missing flag = HA was already up."""
+    return hass.data.get(DOMAIN, {}).get(DATA_STARTUP_SETTLED, True)
 CONF_TYPE_HUB = "hub"                     # Hub entry type
 CONF_TYPE_REMINDER = "reminder"           # Individual reminder type (legacy standalone entry)
 SUBENTRY_TYPE_REMINDER = "reminder"       # Reminder subentry type (current model)

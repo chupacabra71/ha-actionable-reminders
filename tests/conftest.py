@@ -43,7 +43,8 @@ def _install_ha_stubs() -> None:
     mod("homeassistant.helpers")
     mod("homeassistant.helpers.event",
         async_track_time_interval=lambda *a, **k: None,
-        async_track_state_change_event=lambda *a, **k: None)
+        async_track_state_change_event=lambda *a, **k: None,
+        async_call_later=lambda *a, **k: None)
     mod("homeassistant.helpers.dispatcher", async_dispatcher_send=lambda *a, **k: None)
     mod("homeassistant.helpers.script", Script=object)
     mod("homeassistant.helpers.storage", Store=object)
@@ -85,6 +86,9 @@ def _install_ha_stubs() -> None:
         OPTIONAL="optional", ONLY="only"
     )
     sys.modules["homeassistant.core"].callback = lambda f: f
+    sys.modules["homeassistant.core"].CoreState = types.SimpleNamespace(
+        running="running", starting="starting", not_running="not_running"
+    )
 
     # A clock the tests drive. `now()` reads a module-level value so a test can
     # advance the day without rebuilding the reminder.
