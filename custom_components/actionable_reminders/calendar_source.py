@@ -20,7 +20,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import DOMAIN, startup_settled
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -110,6 +110,10 @@ class CalendarSource:
         """Fetch events and drive lead / day-of notifications."""
         # Master kill switch — when off, no calendar prompt fires.
         if not self.hass.data.get(DOMAIN, {}).get("hub", {}).get("master_enabled", True):
+            return
+        # HA still booting (see const.DATA_STARTUP_SETTLED); the next poll
+        # after it settles picks everything up.
+        if not startup_settled(self.hass):
             return
 
         # async_track_time_interval fires in UTC; the wake-window check below

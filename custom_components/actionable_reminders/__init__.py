@@ -17,17 +17,21 @@ from types import MappingProxyType
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
+from homeassistant.core import CoreState, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import (
+    DATA_STARTUP_SETTLED,
+    STARTUP_SETTLE_SECONDS,
     CONF_WINDOW_TEMPLATE,
     DOMAIN,
     CONF_TYPE_HUB,
@@ -136,6 +140,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         True (YAML configuration not used)
     """
     hass.data.setdefault(DOMAIN, {})
+    _hold_until_startup_settled(hass)
     # Once per HA start, not per hub load: commands and static paths cannot be
     # registered twice, and the hub reloads on every reminder edit.
     async_register_websocket(
@@ -143,6 +148,25 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     await async_register_card(hass)
     return True
+
+
+def _hold_until_startup_settled(hass: HomeAssistant) -> None:
+    """Gate delivery until STARTUP_SETTLE_SECONDS after HA has started."""
+    if hass.state is CoreState.running:
+        hass.data[DOMAIN][DATA_STARTUP_SETTLED] = True
+        return
+    hass.data[DOMAIN][DATA_STARTUP_SETTLED] = False
+
+    @callback
+    def _settled(_now) -> None:
+        hass.data.setdefault(DOMAIN, {})[DATA_STARTUP_SETTLED] = True
+        _LOGGER.debug("Startup settled; reminders may deliver")
+
+    @callback
+    def _started(_hass: HomeAssistant) -> None:
+        async_call_later(hass, STARTUP_SETTLE_SECONDS, _settled)
+
+    async_at_started(hass, _started)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

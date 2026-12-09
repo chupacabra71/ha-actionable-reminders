@@ -31,6 +31,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     DOMAIN,
+    startup_settled,
     SIGNAL_REMINDER_UPDATE,
     SIGNAL_REMINDERS_UPDATED,
     EVENT_COMPLETED,
@@ -766,6 +767,12 @@ class ReminderRunner:
             if self._state.get(STATE_RESET_DAY) != today:
                 self._state[STATE_RESET_DAY] = today
                 await self._save_state()
+            return
+
+        # HA still booting: hold everything (see const.DATA_STARTUP_SETTLED).
+        # Nothing is lost - a due reminder is still due on the first settled
+        # tick, and lead announcements are stamped only once sent.
+        if not startup_settled(self.hass):
             return
 
         # Serialize ticks. A presence-change catch-up can invoke this while the
